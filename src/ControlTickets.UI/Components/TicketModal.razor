@@ -1,0 +1,176 @@
+@inject ITicketService Tickets
+
+<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">@(Plantilla is null ? "Nuevo ticket" : "Clonar ticket")</h5>
+                <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => OnCerrar.InvokeAsync()"></button>
+            </div>
+
+            <div class="modal-body">
+                @if (!string.IsNullOrEmpty(_aviso))
+                {
+                    <div class="alert alert-success py-2">@_aviso</div>
+                }
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <div class="alert alert-danger py-2">@_error</div>
+                }
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Solicitante *</label>
+                        <input class="form-control" @ref="_inputSolicitante" @bind="_solicitante" @bind:event="oninput" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">ID de ticket <span class="text-body-secondary small">(vacío = SIN-TICKET)</span></label>
+                        <input class="form-control" @bind="_codigo" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Asunto *</label>
+                        <input class="form-control" @bind="_asunto" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Categoría</label>
+                        <select class="form-select" @bind="_categoriaId">
+                            @foreach (var c in Categorias)
+                            {
+                                <option value="@c.Id">@c.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Prioridad</label>
+                        <select class="form-select" @bind="_prioridadId">
+                            @foreach (var p in Prioridades)
+                            {
+                                <option value="@p.Id">@p.Nombre (SLA @p.SlaObjetivoDias.ToString("0.##") d)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Canal de origen</label>
+                        <select class="form-select" @bind="_canalId">
+                            @foreach (var c in Canales)
+                            {
+                                <option value="@c.Id">@c.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Fecha y hora de apertura</label>
+                        <input type="datetime-local" class="form-control" @bind="_apertura" @bind:format="yyyy-MM-ddTHH:mm" />
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <div class="form-check">
+                            <input id="chkImpactaCliente" class="form-check-input" type="checkbox" @bind="_impacta" />
+                            <label class="form-check-label" for="chkImpactaCliente">
+                                Detuvo trabajo directo de un cliente o auditoría
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-outline-secondary" disabled="@_guardando" @onclick="() => OnCerrar.InvokeAsync()">Cancelar</button>
+                <button class="btn btn-outline-primary" disabled="@_guardando" @onclick="() => GuardarAsync(true)"
+                        title="Guarda y deja el formulario listo para el siguiente solicitante">
+                    Guardar y clonar
+                </button>
+                <button class="btn btn-primary" disabled="@_guardando" @onclick="() => GuardarAsync(false)">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal-backdrop fade show"></div>
+
+@code {
+    /// <summary>Ticket base para clonar (solo se usan sus FK y el asunto). Null = ticket nuevo.</summary>
+    [Parameter] public Ticket? Plantilla { get; set; }
+    [Parameter, EditorRequired] public List<Categoria> Categorias { get; set; } = new();
+    [Parameter, EditorRequired] public List<Prioridad> Prioridades { get; set; } = new();
+    [Parameter, EditorRequired] public List<CanalOrigen> Canales { get; set; } = new();
+    [Parameter] public EventCallback<Ticket> OnGuardado { get; set; }
+    [Parameter] public EventCallback OnCerrar { get; set; }
+
+    private ElementReference _inputSolicitante;
+    private string _solicitante = "";
+    private string _codigo = "";
+    private string _asunto = "";
+    private int _categoriaId;
+    private int _prioridadId;
+    private int _canalId;
+    private bool _impacta;
+    private DateTime _apertura;
+    private bool _guardando;
+    private string? _error;
+    private string? _aviso;
+
+    protected override void OnInitialized()
+    {
+        var ahora = DateTime.Now;
+        _apertura = new DateTime(ahora.Year, ahora.Month, ahora.Day, ahora.Hour, ahora.Minute, 0);
+
+        _categoriaId = Plantilla?.CategoriaId ?? Categorias.FirstOrDefault()?.Id ?? 0;
+        _prioridadId = Plantilla?.PrioridadId
+                       ?? Prioridades.FirstOrDefault(p => p.Nombre == "Media")?.Id
+                       ?? Prioridades.FirstOrDefault()?.Id ?? 0;
+        _canalId = Plantilla?.CanalOrigenId ?? Canales.FirstOrDefault()?.Id ?? 0;
+        _asunto = Plantilla?.Asunto ?? "";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await _inputSolicitante.FocusAsync();
+    }
+
+    private async Task GuardarAsync(bool seguir)
+    {
+        _error = null;
+        _aviso = null;
+
+        if (string.IsNullOrWhiteSpace(_solicitante)) { _error = "Indica el solicitante."; return; }
+        if (string.IsNullOrWhiteSpace(_asunto)) { _error = "Indica el asunto."; return; }
+
+        _guardando = true;
+        try
+        {
+            var creado = await Tickets.CrearAsync(new Ticket
+            {
+                Solicitante = _solicitante,
+                Asunto = _asunto,
+                CodigoTicket = _codigo,
+                FechaApertura = _apertura,
+                ImpactaClienteExterno = _impacta,
+                CategoriaId = _categoriaId,
+                PrioridadId = _prioridadId,
+                CanalOrigenId = _canalId
+            });
+
+            await OnGuardado.InvokeAsync(creado);
+
+            if (seguir)
+            {
+                // Modo "en bloque": conserva categoría, prioridad, canal y asunto; solo se vacía el solicitante.
+                _aviso = $"Ticket creado para {creado.Solicitante}. Captura el siguiente solicitante.";
+                _solicitante = "";
+                _codigo = "";
+                await _inputSolicitante.FocusAsync();
+            }
+            else
+            {
+                await OnCerrar.InvokeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+}

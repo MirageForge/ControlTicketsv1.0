@@ -1,0 +1,283 @@
+@page "/bitacora"
+@inject ITicketService Tickets
+@inject ICatalogoService Catalogos
+@inject IExportadorCsv Exportador
+@inject DescargaArchivos Descargas
+
+<PageTitle>Bitácora operativa · Control de Tickets</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+    <div>
+        <h1 class="ct-titulo">Bitácora operativa</h1>
+        <p class="ct-subtitulo mb-0">@_tickets.Count registro(s) con los filtros actuales</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-outline-secondary" @onclick="() => _mostrarImportar = true">Importar CSV</button>
+        <button class="btn btn-outline-secondary" disabled="@(_tickets.Count == 0)" @onclick="ExportarAsync">Exportar CSV</button>
+        <button class="btn btn-primary" @onclick="() => AbrirTicket(null)">+ Nuevo ticket</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(_mensaje))
+{
+    <div class="alert alert-@_tipoMensaje alert-dismissible mb-3" role="alert">
+        @_mensaje
+        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => _mensaje = null"></button>
+    </div>
+}
+
+<div class="card ct-card mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-lg-4">
+                <label class="form-label small mb-1" for="txtBuscar">Buscar</label>
+                <input id="txtBuscar" class="form-control" placeholder="Solicitante, ID o asunto"
+                       @bind="_texto" @bind:event="oninput" @bind:after="CargarAsync" />
+            </div>
+            <div class="col-6 col-lg-2">
+                <label class="form-label small mb-1" for="selMes">Mes</label>
+                <select id="selMes" class="form-select" @bind="_mes" @bind:after="CargarAsync">
+                    <option value="">Todos</option>
+                    @foreach (var m in _meses)
+                    {
+                        <option value="@m">@m</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-lg-2">
+                <label class="form-label small mb-1" for="selEstatus">Estatus</label>
+                <select id="selEstatus" class="form-select" @bind="_estatus" @bind:after="CargarAsync">
+                    <option value="">Todos</option>
+                    <option value="Abierto">Abierto</option>
+                    <option value="EnProceso">En proceso</option>
+                    <option value="Cerrado">Cerrado</option>
+                </select>
+            </div>
+            <div class="col-8 col-lg-3">
+                <div class="form-check mb-2">
+                    <input id="chkSoloCliente" class="form-check-input" type="checkbox"
+                           @bind="_soloCliente" @bind:after="CargarAsync" />
+                    <label class="form-check-label" for="chkSoloCliente">Solo con impacto a cliente</label>
+                </div>
+            </div>
+            <div class="col-4 col-lg-1 text-end">
+                <button class="btn btn-link" @onclick="LimpiarFiltrosAsync">Limpiar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card ct-card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Apertura</th>
+                    <th>ID</th>
+                    <th>Solicitante</th>
+                    <th>Asunto</th>
+                    <th>Categoría</th>
+                    <th>Prioridad</th>
+                    <th>Canal</th>
+                    <th>Estatus</th>
+                    <th class="text-end">Tiempo</th>
+                    <th>SLA</th>
+                    <th>Calidad</th>
+                    <th class="text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (_cargando)
+                {
+                    <tr><td colspan="12" class="text-center text-body-secondary py-4">Cargando…</td></tr>
+                }
+                else if (_tickets.Count == 0)
+                {
+                    <tr><td colspan="12" class="text-center text-body-secondary py-4">No hay tickets con estos filtros.</td></tr>
+                }
+                else
+                {
+                    @foreach (var t in _tickets)
+                    {
+                        var sla = Presentacion.EstadoSla(t);
+                        <tr @key="t.Id">
+                            <td class="text-nowrap">@t.FechaApertura.ToString("dd/MM/yyyy")</td>
+                            <td class="text-nowrap"><span class="ct-codigo">@t.CodigoTicket</span></td>
+                            <td>@t.Solicitante</td>
+                            <td class="ct-col-asunto">
+                                @t.Asunto
+                                @if (t.ImpactaClienteExterno)
+                                {
+                                    <span class="badge text-bg-danger ms-1" title="Detuvo trabajo directo de un cliente o auditoría">Cliente</span>
+                                }
+                            </td>
+                            <td class="text-nowrap">@t.Categoria.Nombre</td>
+                            <td><span class="badge @Presentacion.ClasePrioridad(t.Prioridad)">@t.Prioridad.Nombre</span></td>
+                            <td class="text-nowrap">
+                                <span class="badge @(t.CanalOrigen.EsFormal ? "bg-success-subtle text-success-emphasis" : "bg-warning-subtle text-warning-emphasis")">
+                                    @t.CanalOrigen.Nombre
+                                </span>
+                            </td>
+                            <td><span class="badge @Presentacion.ClaseEstatus(t.Estatus)">@Presentacion.TextoEstatus(t.Estatus)</span></td>
+                            <td class="text-end text-nowrap">@t.TiempoResolucionDias.ToString("0.##") d</td>
+                            <td><span class="badge @sla.Clase">@sla.Texto</span></td>
+                            <td><EstrellasCalidad Valor="t.CalificacionCalidad" /></td>
+                            <td class="text-end text-nowrap">
+                                <button class="btn btn-sm btn-outline-secondary" title="Duplica categoría, prioridad, canal y asunto"
+                                        @onclick="() => AbrirTicket(t.Clonar())">Clonar</button>
+                                @if (t.Estatus == EstatusTicket.Abierto)
+                                {
+                                    <button class="btn btn-sm btn-outline-warning" @onclick="() => MarcarEnProcesoAsync(t)">En proceso</button>
+                                }
+                                @if (t.Estatus != EstatusTicket.Cerrado)
+                                {
+                                    <button class="btn btn-sm btn-primary" @onclick="() => _porCerrar = t">Cerrar</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (_mostrarTicket)
+{
+    <TicketModal Plantilla="_plantilla"
+                 Categorias="_categorias" Prioridades="_prioridades" Canales="_canales"
+                 OnGuardado="TicketGuardadoAsync"
+                 OnCerrar="CerrarModalTicket" />
+}
+
+@if (_porCerrar is not null)
+{
+    <CerrarTicketModal Registro="_porCerrar"
+                       OnCerrado="TicketCerradoAsync"
+                       OnCancelar="() => _porCerrar = null" />
+}
+
+@if (_mostrarImportar)
+{
+    <ImportarCsvModal OnImportado="ImportadoAsync" OnCerrar="() => _mostrarImportar = false" />
+}
+
+@code {
+    private List<Ticket> _tickets = new();
+    private List<string> _meses = new();
+    private List<Categoria> _categorias = new();
+    private List<Prioridad> _prioridades = new();
+    private List<CanalOrigen> _canales = new();
+
+    private string _texto = "";
+    private string _mes = "";
+    private string _estatus = "";
+    private bool _soloCliente;
+
+    private bool _cargando = true;
+    private int _consultaId;
+
+    private bool _mostrarTicket;
+    private bool _mostrarImportar;
+    private Ticket? _plantilla;
+    private Ticket? _porCerrar;
+
+    private string? _mensaje;
+    private string _tipoMensaje = "success";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _categorias = await Catalogos.ObtenerCategoriasAsync();
+        _prioridades = await Catalogos.ObtenerPrioridadesAsync();
+        _canales = await Catalogos.ObtenerCanalesAsync();
+        await RecargarMesesAsync();
+        await CargarAsync();
+    }
+
+    private async Task RecargarMesesAsync() => _meses = await Tickets.ObtenerMesesAsync();
+
+    private async Task CargarAsync()
+    {
+        var id = ++_consultaId;
+
+        EstatusTicket? estatus = Enum.TryParse<EstatusTicket>(_estatus, out var parsed) ? parsed : null;
+        var filtro = new FiltroTickets(
+            Mes: string.IsNullOrEmpty(_mes) ? null : _mes,
+            Texto: _texto,
+            Estatus: estatus,
+            SoloImpactoCliente: _soloCliente);
+
+        var resultado = await Tickets.ObtenerAsync(filtro);
+
+        if (id != _consultaId) return; // llegó una consulta más reciente mientras esta corría
+        _tickets = resultado;
+        _cargando = false;
+    }
+
+    private async Task LimpiarFiltrosAsync()
+    {
+        _texto = "";
+        _mes = "";
+        _estatus = "";
+        _soloCliente = false;
+        await CargarAsync();
+    }
+
+    private void AbrirTicket(Ticket? plantilla)
+    {
+        _plantilla = plantilla;
+        _mostrarTicket = true;
+    }
+
+    private void CerrarModalTicket() => _mostrarTicket = false;
+
+    private async Task TicketGuardadoAsync(Ticket nuevo)
+    {
+        await RecargarMesesAsync();
+        await CargarAsync();
+        Avisar($"Ticket creado: {nuevo.Solicitante} — {nuevo.Asunto}", "success");
+    }
+
+    private async Task MarcarEnProcesoAsync(Ticket t)
+    {
+        try
+        {
+            await Tickets.MarcarEnProcesoAsync(t.Id);
+            await CargarAsync();
+        }
+        catch (Exception ex)
+        {
+            Avisar(ex.Message, "danger");
+        }
+    }
+
+    private async Task TicketCerradoAsync(Ticket cerrado)
+    {
+        _porCerrar = null;
+        await CargarAsync();
+
+        var dias = cerrado.TiempoResolucionDias.ToString("0.##");
+        if (cerrado.CumpleSla)
+            Avisar($"Ticket cerrado dentro del SLA ({dias} d).", "success");
+        else
+            Avisar($"Ticket cerrado fuera del SLA: {dias} d contra un objetivo de {cerrado.Prioridad.SlaObjetivoDias:0.##} d.", "warning");
+    }
+
+    private async Task ImportadoAsync()
+    {
+        await RecargarMesesAsync();
+        await CargarAsync();
+    }
+
+    private async Task ExportarAsync()
+    {
+        var bytes = Exportador.Exportar(_tickets);
+        await Descargas.DescargarAsync($"bitacora_tickets_{DateTime.Now:yyyyMMdd_HHmm}.csv", "text/csv", bytes);
+    }
+
+    private void Avisar(string texto, string tipo)
+    {
+        _mensaje = texto;
+        _tipoMensaje = tipo;
+    }
+}

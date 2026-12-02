@@ -1,0 +1,163 @@
+﻿:root {
+    --ct-navy: #14213d;
+    --ct-teal: #0f766e;
+    --ct-fondo: #f4f6f9;
+    --ct-borde: #e3e8ef;
+}
+
+body {
+    background: var(--ct-fondo);
+}
+
+/* Encabezado y navegación */
+.ct-header {
+    background: var(--ct-navy);
+    color: #fff;
+}
+
+.ct-logo {
+    background: var(--ct-teal);
+    color: #fff;
+    font-weight: 700;
+    letter-spacing: .05em;
+    padding: .35rem .6rem;
+    border-radius: .5rem;
+    font-size: .9rem;
+}
+
+.ct-nav-link {
+    color: rgba(255,255,255,.75);
+    text-decoration: none;
+    padding: .5rem .9rem;
+    border-radius: .5rem;
+    font-size: .95rem;
+}
+
+    .ct-nav-link:hover {
+        color: #fff;
+        background: rgba(255,255,255,.08);
+    }
+
+    .ct-nav-link.active {
+        color: #fff;
+        background: rgba(255,255,255,.16);
+    }
+
+/* Tipografía de páginas */
+.ct-titulo {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--ct-navy);
+    margin: 0;
+}
+
+.ct-subtitulo {
+    color: #64748b;
+}
+
+.ct-panel-titulo {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--ct-navy);
+    margin-bottom: 1rem;
+}
+
+/* Tarjetas */
+.ct-card {
+    border: 1px solid var(--ct-borde);
+    border-radius: .75rem;
+    box-shadow: 0 1px 2px rgba(16,24,40,.04);
+}
+
+.ct-kpi {
+    border: 1px solid var(--ct-borde);
+    border-top: 4px solid var(--ct-acento, #2563eb);
+    border-radius: .75rem;
+    box-shadow: 0 1px 2px rgba(16,24,40,.04);
+}
+
+.ct-acento-azul {
+    --ct-acento: #2563eb;
+}
+
+.ct-acento-verde {
+    --ct-acento: #16a34a;
+}
+
+.ct-acento-ambar {
+    --ct-acento: #d97706;
+}
+
+.ct-acento-teal {
+    --ct-acento: #0f766e;
+}
+
+.ct-acento-morado {
+    --ct-acento: #7c3aed;
+}
+
+.ct-kpi-titulo {
+    font-size: .75rem;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.ct-kpi-valor {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--ct-navy);
+    line-height: 1.25;
+}
+
+.ct-kpi-detalle {
+    font-size: .85rem;
+    color: #64748b;
+}
+
+.ct-progress {
+    height: .5rem;
+}
+
+/* Estrellas */
+.ct-estrellas {
+    color: #f59e0b;
+    letter-spacing: .1em;
+    white-space: nowrap;
+}
+
+.ct-estrella {
+    background: none;
+    border: 0;
+    font-size: 2.4rem;
+    color: #cbd5e1;
+    cursor: pointer;
+    padding: 0 .2rem;
+    transition: transform .1s, color .1s;
+}
+
+    .ct-estrella.activa {
+        color: #f59e0b;
+        transform: scale(1.1);
+    }
+
+/* Tabla */
+.table thead th {
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.ct-codigo {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: .8rem;
+    color: #475569;
+}
+
+.ct-col-asunto {
+    min-width: 260px;
+    max-width: 420px;
+}

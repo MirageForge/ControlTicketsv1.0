@@ -1,0 +1,286 @@
+@page "/calidad"
+@inject ITicketService Tickets
+
+<PageTitle>Reporte de calidad · Control de Tickets</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="ct-titulo">Reporte de calidad</h1>
+        <p class="ct-subtitulo mb-0">Dónde se cumple el SLA, dónde no, y cómo llega la demanda</p>
+    </div>
+    <div>
+        <label class="form-label small mb-1" for="selMes">Periodo</label>
+        <select id="selMes" class="form-select" @bind="_mes" @bind:after="CargarAsync">
+            <option value="">Todos los meses</option>
+            @foreach (var m in _meses)
+            {
+                <option value="@m">@m</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (_tickets.Count == 0)
+{
+    <div class="card ct-card">
+        <div class="card-body text-center py-5 text-body-secondary">No hay tickets en este periodo.</div>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        <div class="col-12">
+            <div class="card ct-card">
+                <div class="card-body">
+                    <h2 class="ct-panel-titulo">Cumplimiento de SLA por categoría</h2>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Categoría</th>
+                                    <th class="text-end">Tickets</th>
+                                    <th style="width:30%">% en tiempo (cerrados)</th>
+                                    <th class="text-end">Días prom.</th>
+                                    <th>Calidad</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var f in PorCategoria())
+                                {
+                                    <tr>
+                                        <td>@f.Nombre</td>
+                                        <td class="text-end">@f.Total</td>
+                                        <td><BarraPorcentaje Valor="f.PctSla" /></td>
+                                        <td class="text-end">@(f.DiasProm?.ToString("0.##") ?? "—")</td>
+                                        <td>
+                                            <EstrellasCalidad Valor="f.Calidad" />
+                                            @if (f.Calidad is { } c)
+                                            {
+                                                <span class="small text-body-secondary ms-1">@c.ToString("0.0")</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="card ct-card h-100">
+                <div class="card-body">
+                    <h2 class="ct-panel-titulo">Cumplimiento por prioridad</h2>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Prioridad</th>
+                                    <th class="text-end">SLA objetivo</th>
+                                    <th class="text-end">Tickets</th>
+                                    <th style="width:35%">% en tiempo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var f in PorPrioridad())
+                                {
+                                    <tr>
+                                        <td>@f.Nombre</td>
+                                        <td class="text-end">@f.SlaDias.ToString("0.##") d</td>
+                                        <td class="text-end">@f.Total</td>
+                                        <td><BarraPorcentaje Valor="f.PctSla" /></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="card ct-card h-100">
+                <div class="card-body">
+                    <h2 class="ct-panel-titulo">Demanda por canal</h2>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Canal</th>
+                                    <th>Tipo</th>
+                                    <th class="text-end">Tickets</th>
+                                    <th class="text-end">% del total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var f in PorCanal())
+                                {
+                                    <tr>
+                                        <td>@f.Nombre</td>
+                                        <td>
+                                            <span class="badge @(f.EsFormal ? "bg-success-subtle text-success-emphasis" : "bg-warning-subtle text-warning-emphasis")">
+                                                @(f.EsFormal ? "formal" : "informal")
+                                            </span>
+                                        </td>
+                                        <td class="text-end">@f.Total</td>
+                                        <td class="text-end">@Pct(f.Total)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="card ct-card h-100">
+                <div class="card-body">
+                    <h2 class="ct-panel-titulo">Atención recurrente fuera del portal</h2>
+                    <p class="small text-body-secondary">Posibles candidatos a orientación sobre el uso del portal de tickets.</p>
+                    @if (Recurrentes().Count == 0)
+                    {
+                        <p class="text-body-secondary mb-0">Sin solicitudes por canales informales en este periodo.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Solicitante</th>
+                                        <th class="text-end">Informales</th>
+                                        <th class="text-end">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var f in Recurrentes())
+                                    {
+                                        <tr>
+                                            <td>@f.Nombre</td>
+                                            <td class="text-end">@f.Informales</td>
+                                            <td class="text-end">@f.Total</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="card ct-card h-100">
+                <div class="card-body">
+                    <h2 class="ct-panel-titulo">Tickets fuera de SLA</h2>
+                    @if (FueraDeSla().Count == 0)
+                    {
+                        <p class="text-body-secondary mb-0">Ningún ticket fuera de SLA en este periodo.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Apertura</th>
+                                        <th>Asunto</th>
+                                        <th>Prioridad</th>
+                                        <th class="text-end">Real / objetivo</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var t in FueraDeSla().Take(10))
+                                    {
+                                        <tr>
+                                            <td class="text-nowrap">@t.FechaApertura.ToString("dd/MM/yyyy")</td>
+                                            <td>@t.Asunto</td>
+                                            <td><span class="badge @Presentacion.ClasePrioridad(t.Prioridad)">@t.Prioridad.Nombre</span></td>
+                                            <td class="text-end text-nowrap">@t.TiempoResolucionDias.ToString("0.##") / @t.Prioridad.SlaObjetivoDias.ToString("0.##") d</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private sealed record FilaCategoria(string Nombre, int Total, double? PctSla, double? DiasProm, double? Calidad);
+    private sealed record FilaPrioridad(string Nombre, double SlaDias, int Total, double? PctSla);
+    private sealed record FilaCanal(string Nombre, bool EsFormal, int Total);
+    private sealed record FilaRecurrente(string Nombre, int Informales, int Total);
+
+    private List<Ticket> _tickets = new();
+    private List<string> _meses = new();
+    private string _mes = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _meses = await Tickets.ObtenerMesesAsync();
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync() =>
+        _tickets = await Tickets.ObtenerAsync(new FiltroTickets(Mes: string.IsNullOrEmpty(_mes) ? null : _mes));
+
+    private static double? PctEnTiempo(IEnumerable<Ticket> tickets)
+    {
+        var cerrados = tickets.Where(t => t.Estatus == EstatusTicket.Cerrado).ToList();
+        return cerrados.Count == 0 ? null : Math.Round(100.0 * cerrados.Count(t => t.CumpleSla) / cerrados.Count, 1);
+    }
+
+    private string Pct(int parte) => (100.0 * parte / _tickets.Count).ToString("0.#") + "%";
+
+    private List<FilaCategoria> PorCategoria() =>
+        _tickets.GroupBy(t => t.Categoria.Nombre)
+            .Select(g =>
+            {
+                var cerrados = g.Where(t => t.Estatus == EstatusTicket.Cerrado).ToList();
+                var calificados = g.Where(t => t.CalificacionCalidad.HasValue).ToList();
+                return new FilaCategoria(
+                    g.Key,
+                    g.Count(),
+                    PctEnTiempo(g),
+                    cerrados.Count == 0 ? null : Math.Round(cerrados.Average(t => t.TiempoResolucionDias), 2),
+                    calificados.Count == 0 ? null : Math.Round(calificados.Average(t => t.CalificacionCalidad!.Value), 2));
+            })
+            .OrderByDescending(f => f.Total)
+            .ToList();
+
+    private List<FilaPrioridad> PorPrioridad() =>
+        _tickets.GroupBy(t => (t.Prioridad.Orden, t.Prioridad.Nombre, t.Prioridad.SlaObjetivoDias))
+            .OrderBy(g => g.Key.Orden)
+            .Select(g => new FilaPrioridad(g.Key.Nombre, g.Key.SlaObjetivoDias, g.Count(), PctEnTiempo(g)))
+            .ToList();
+
+    private List<FilaCanal> PorCanal() =>
+        _tickets.GroupBy(t => (t.CanalOrigen.Nombre, t.CanalOrigen.EsFormal))
+            .Select(g => new FilaCanal(g.Key.Nombre, g.Key.EsFormal, g.Count()))
+            .OrderByDescending(f => f.Total)
+            .ToList();
+
+    private List<FilaRecurrente> Recurrentes()
+    {
+        var totales = _tickets
+            .GroupBy(t => t.Solicitante.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+
+        return _tickets
+            .Where(t => !t.CanalOrigen.EsFormal)
+            .GroupBy(t => t.Solicitante.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => new FilaRecurrente(g.First().Solicitante.Trim(), g.Count(), totales[g.Key]))
+            .OrderByDescending(f => f.Informales)
+            .Take(8)
+            .ToList();
+    }
+
+    private List<Ticket> FueraDeSla() =>
+        _tickets.Where(t => !t.CumpleSla).OrderByDescending(t => t.FechaApertura).ToList();
+}

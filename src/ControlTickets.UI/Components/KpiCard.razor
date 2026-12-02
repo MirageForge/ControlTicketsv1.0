@@ -1,0 +1,19 @@
+<div class="card ct-kpi h-100 @Acento">
+    <div class="card-body">
+        <div class="ct-kpi-titulo">@Titulo</div>
+        <div class="ct-kpi-valor">@Valor</div>
+        @if (!string.IsNullOrEmpty(Detalle))
+        {
+            <div class="ct-kpi-detalle">@Detalle</div>
+        }
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter, EditorRequired] public string Valor { get; set; } = "";
+    [Parameter] public string? Detalle { get; set; }
+    [Parameter] public string Acento { get; set; } = "ct-acento-azul";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

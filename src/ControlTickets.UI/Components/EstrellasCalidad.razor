@@ -1,0 +1,17 @@
+<span class="ct-estrellas" title="@Titulo">@Cadena</span>
+
+@code {
+    [Parameter] public double? Valor { get; set; }
+
+    private string Cadena
+    {
+        get
+        {
+            if (Valor is null) return "—";
+            var n = Math.Clamp((int)Math.Round(Valor.Value, MidpointRounding.AwayFromZero), 0, 5);
+            return new string('★', n) + new string('☆', 5 - n);
+        }
+    }
+
+    private string Titulo => Valor is null ? "Sin calificar" : Valor.Value.ToString("0.0") + " de 5";
+}

@@ -1,0 +1,101 @@
+@inject IImportadorCsv Importador
+
+<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Importar historial desde CSV</h5>
+                <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => OnCerrar.InvokeAsync()"></button>
+            </div>
+
+            <div class="modal-body">
+                <p class="text-body-secondary small">
+                    Columnas esperadas: <code>Fecha_Apertura</code>, <code>ID_Ticket</code>, <code>Canal_Origen</code>,
+                    <code>Solicitante</code>, <code>Categoria</code>, <code>Asunto</code>, <code>Prioridad</code>,
+                    <code>Estatus</code> y <code>Fecha_Cierre</code>. Las demás columnas se ignoran.
+                    Si importas el mismo archivo otra vez, no se duplican los tickets ya cargados.
+                </p>
+
+                <InputFile OnChange="CargarAsync" accept=".csv,text/csv" class="form-control" disabled="@_procesando" />
+
+                @if (_procesando)
+                {
+                    <div class="mt-3 text-body-secondary">
+                        <span class="spinner-border spinner-border-sm me-2"></span>Procesando archivo…
+                    </div>
+                }
+
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <div class="alert alert-danger mt-3 mb-0">@_error</div>
+                }
+
+                @if (_resultado is not null)
+                {
+                    <div class="alert @(_resultado.Importados > 0 ? "alert-success" : "alert-warning") mt-3 mb-0">
+                        <strong>@_resultado.Importados</strong> importados ·
+                        <strong>@_resultado.Duplicados</strong> ya existían ·
+                        <strong>@_resultado.Errores.Count</strong> con error
+                    </div>
+
+                    @if (_resultado.Errores.Count > 0)
+                    {
+                        <ul class="small mt-3 mb-0">
+                            @foreach (var e in _resultado.Errores.Take(15))
+                            {
+                                <li>@e</li>
+                            }
+                        </ul>
+                        @if (_resultado.Errores.Count > 15)
+                        {
+                            <p class="small text-body-secondary mt-1 mb-0">…y @(_resultado.Errores.Count - 15) más.</p>
+                        }
+                    }
+                }
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-primary" @onclick="() => OnCerrar.InvokeAsync()">Listo</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal-backdrop fade show"></div>
+
+@code {
+    private const long MaxBytes = 5 * 1024 * 1024;
+
+    [Parameter] public EventCallback OnImportado { get; set; }
+    [Parameter] public EventCallback OnCerrar { get; set; }
+
+    private bool _procesando;
+    private string? _error;
+    private ResultadoImportacion? _resultado;
+
+    private async Task CargarAsync(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        _resultado = null;
+        _procesando = true;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(MaxBytes);
+            _resultado = await Importador.ImportarAsync(stream);
+
+            if (_resultado.Importados > 0)
+                await OnImportado.InvokeAsync();
+        }
+        catch (IOException)
+        {
+            _error = "El archivo supera el tamaño máximo permitido (5 MB).";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _procesando = false;
+        }
+    }
+}

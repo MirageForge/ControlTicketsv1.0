@@ -1,0 +1,76 @@
+@inject ITicketService Tickets
+
+<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Cerrar ticket</h5>
+                <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => OnCancelar.InvokeAsync()"></button>
+            </div>
+
+            <div class="modal-body text-center">
+                <p class="fw-semibold mb-1">@Registro.Asunto</p>
+                <p class="small text-body-secondary mb-3">
+                    @Registro.Solicitante · @Registro.CodigoTicket ·
+                    Prioridad @Registro.Prioridad.Nombre (SLA @Registro.Prioridad.SlaObjetivoDias.ToString("0.##") d)
+                </p>
+
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <div class="alert alert-danger py-2">@_error</div>
+                }
+
+                <p class="mb-1">Calidad de la atención</p>
+                <div>
+                    @for (var i = 1; i <= 5; i++)
+                    {
+                        var n = i;
+                        <button type="button"
+                                class="ct-estrella @(n <= _hover ? "activa" : "")"
+                                disabled="@_cerrando"
+                                title="@n de 5"
+                                @onmouseover="() => _hover = n"
+                                @onmouseout="() => _hover = 0"
+                                @onclick="() => CerrarAsync(n)">★</button>
+                    }
+                </div>
+                <p class="small text-body-secondary mb-0">
+                    Haz clic en una estrella para cerrar el ticket y calificarlo.
+                    Se registrará la fecha y hora exactas de cierre.
+                </p>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-outline-secondary" disabled="@_cerrando" @onclick="() => OnCancelar.InvokeAsync()">Cancelar</button>
+                <button class="btn btn-primary" disabled="@_cerrando" @onclick="() => CerrarAsync(null)">Cerrar sin calificar</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal-backdrop fade show"></div>
+
+@code {
+    [Parameter, EditorRequired] public Ticket Registro { get; set; } = null!;
+    [Parameter] public EventCallback<Ticket> OnCerrado { get; set; }
+    [Parameter] public EventCallback OnCancelar { get; set; }
+
+    private int _hover;
+    private bool _cerrando;
+    private string? _error;
+
+    private async Task CerrarAsync(int? calificacion)
+    {
+        _cerrando = true;
+        _error = null;
+        try
+        {
+            var cerrado = await Tickets.CerrarAsync(Registro.Id, calificacion);
+            await OnCerrado.InvokeAsync(cerrado);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _cerrando = false;
+        }
+    }
+}

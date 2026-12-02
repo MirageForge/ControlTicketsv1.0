@@ -1,0 +1,23 @@
+@if (Valor is null)
+{
+    <span class="text-body-secondary">—</span>
+}
+else
+{
+    <div class="d-flex align-items-center gap-2">
+        <div class="progress ct-progress flex-grow-1">
+            <div class="progress-bar @ClaseColor" style="width:@Presentacion.Ancho(Valor.Value)"></div>
+        </div>
+        <span class="small text-nowrap">@Valor.Value.ToString("0.#")%</span>
+    </div>
+}
+
+@code {
+    [Parameter] public double? Valor { get; set; }
+
+    /// <summary>Clase de color opcional. Si es null se usa un semáforo visual.</summary>
+    [Parameter] public string? Clase { get; set; }
+
+    // Umbrales solo visuales (no son reglas de negocio).
+    private string ClaseColor => Clase ?? (Valor >= 90 ? "bg-success" : Valor >= 75 ? "bg-warning" : "bg-danger");
+}

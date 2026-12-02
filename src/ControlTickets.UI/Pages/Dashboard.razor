@@ -1,0 +1,178 @@
+@page "/"
+@inject ITicketService Tickets
+
+<PageTitle>Dashboard · Control de Tickets</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="ct-titulo">Dashboard ejecutivo</h1>
+        <p class="ct-subtitulo mb-0">Calidad de servicio, tiempos de respuesta y ahorro operativo</p>
+    </div>
+    <div>
+        <label class="form-label small mb-1" for="selMes">Periodo</label>
+        <select id="selMes" class="form-select" @bind="_mes" @bind:after="CargarAsync">
+            <option value="">Todos los meses</option>
+            @foreach (var m in _meses)
+            {
+                <option value="@m">@m</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (_resumen is null)
+{
+    <div class="text-center text-body-secondary py-5">
+        <span class="spinner-border spinner-border-sm me-2"></span>Cargando indicadores…
+    </div>
+}
+else if (_resumen.TotalTickets == 0)
+{
+    <div class="card ct-card">
+        <div class="card-body text-center py-5">
+            <h2 class="h5">Aún no hay tickets en este periodo</h2>
+            <p class="text-body-secondary mb-3">Importa tu historial en CSV o registra el primer ticket desde la bitácora.</p>
+            <a class="btn btn-primary" href="bitacora">Ir a la bitácora</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5 g-3 mb-4">
+        <div class="col">
+            <KpiCard Titulo="Tickets atendidos" Valor="@Num(_resumen.TotalTickets)"
+                     Detalle="@DetalleTickets" Acento="ct-acento-azul" />
+        </div>
+        <div class="col">
+            <KpiCard Titulo="Cumplimiento de SLA" Valor="@Pct(_resumen.PorcentajeCumplimientoSla)"
+                     Detalle="Tickets cerrados dentro del tiempo objetivo" Acento="ct-acento-verde">
+                <div class="progress ct-progress mt-2">
+                    <div class="progress-bar bg-success" style="width:@Presentacion.Ancho(_resumen.PorcentajeCumplimientoSla)"></div>
+                </div>
+            </KpiCard>
+        </div>
+        <div class="col">
+            <KpiCard Titulo="Adopción del canal formal" Valor="@Pct(_resumen.PorcentajeCanalFormal)"
+                     Detalle="@DetalleCanal" Acento="ct-acento-ambar">
+                <div class="progress ct-progress mt-2">
+                    <div class="progress-bar bg-success" style="width:@Presentacion.Ancho(_resumen.PorcentajeCanalFormal)"></div>
+                    <div class="progress-bar bg-warning" style="width:@Presentacion.Ancho(_resumen.PorcentajeCanalInformal)"></div>
+                </div>
+            </KpiCard>
+        </div>
+        <div class="col">
+            <KpiCard Titulo="Índice de calidad interna" Valor="@TextoCalidad"
+                     Detalle="Promedio de las calificaciones registradas" Acento="ct-acento-morado">
+                <div class="mt-1"><EstrellasCalidad Valor="_resumen.IndiceCalidad" /></div>
+            </KpiCard>
+        </div>
+        <div class="col">
+            <KpiCard Titulo="Horas operativas protegidas" Valor="@TextoHoras"
+                     Detalle="Estimación (ver nota al pie)" Acento="ct-acento-teal" />
+        </div>
+    </div>
+
+    @if (_resumen.TicketsConImpactoCliente > 0)
+    {
+        <div class="alert alert-light border mb-4">
+            <strong>@_resumen.TicketsConImpactoCliente</strong>
+            @(_resumen.TicketsConImpactoCliente == 1 ? "ticket detuvo" : "tickets detuvieron")
+            trabajo directo de clientes o auditorías en este periodo.
+        </div>
+    }
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-6">
+            <div class="card ct-card h-100">
+                <div class="card-body">
+                    <h2 class="ct-panel-titulo">Volumen por categoría</h2>
+                    @foreach (var (nombre, total) in PorCategoria())
+                    {
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between small">
+                                <span>@nombre</span>
+                                <span class="text-body-secondary">@total · @Pct(Porcentaje(total))</span>
+                            </div>
+                            <div class="progress ct-progress">
+                                <div class="progress-bar" style="width:@Presentacion.Ancho(Porcentaje(total))"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="card ct-card h-100">
+                <div class="card-body">
+                    <h2 class="ct-panel-titulo">Canal de origen</h2>
+                    @foreach (var (nombre, esFormal, total) in PorCanal())
+                    {
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between small">
+                                <span>
+                                    @nombre
+                                    <span class="badge @(esFormal ? "bg-success-subtle text-success-emphasis" : "bg-warning-subtle text-warning-emphasis") ms-1">
+                                        @(esFormal ? "formal" : "informal")
+                                    </span>
+                                </span>
+                                <span class="text-body-secondary">@total · @Pct(Porcentaje(total))</span>
+                            </div>
+                            <div class="progress ct-progress">
+                                <div class="progress-bar @(esFormal ? "bg-success" : "bg-warning")"
+                                     style="width:@Presentacion.Ancho(Porcentaje(total))"></div>
+                            </div>
+                        </div>
+                    }
+                    <p class="small text-body-secondary mb-0">
+                        Las solicitudes por canales informales no pasan por el portal, así que su atención no queda registrada formalmente.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <p class="small text-body-secondary mt-4">
+        <strong>Nota:</strong> las horas protegidas son una estimación. Se calculan con horas de referencia por prioridad
+        (configurables) y no son una medición directa del tiempo ahorrado.
+    </p>
+}
+
+@code {
+    private List<Ticket> _tickets = new();
+    private List<string> _meses = new();
+    private ResumenEjecutivo? _resumen;
+    private string _mes = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _meses = await Tickets.ObtenerMesesAsync();
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _tickets = await Tickets.ObtenerAsync(new FiltroTickets(Mes: string.IsNullOrEmpty(_mes) ? null : _mes));
+        _resumen = CalculadorIndicadores.Calcular(_tickets);
+    }
+
+    private static string Pct(double v) => v.ToString("0.#") + "%";
+    private static string Num(int v) => v.ToString("N0");
+
+    private double Porcentaje(int parte) => _tickets.Count == 0 ? 0 : 100.0 * parte / _tickets.Count;
+
+    private string DetalleTickets => _resumen is null ? "" : $"{_resumen.Cerrados} cerrados · {_resumen.Abiertos} abiertos";
+    private string DetalleCanal => _resumen is null ? "" : $"{Pct(_resumen.PorcentajeCanalInformal)} llegó por canales informales";
+    private string TextoCalidad => _resumen?.IndiceCalidad is { } c ? c.ToString("0.0") + " / 5" : "—";
+    private string TextoHoras => _resumen is null ? "" : _resumen.HorasProtegidas.ToString("0.#") + " h";
+
+    private IEnumerable<(string Nombre, int Total)> PorCategoria() =>
+        _tickets.GroupBy(t => t.Categoria.Nombre)
+                .Select(g => (Nombre: g.Key, Total: g.Count()))
+                .OrderByDescending(x => x.Total);
+
+    private IEnumerable<(string Nombre, bool EsFormal, int Total)> PorCanal() =>
+        _tickets.GroupBy(t => (t.CanalOrigen.Nombre, t.CanalOrigen.EsFormal))
+                .Select(g => (Nombre: g.Key.Nombre, EsFormal: g.Key.EsFormal, Total: g.Count()))
+                .OrderByDescending(x => x.Total);
+}
